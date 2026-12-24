@@ -4,11 +4,13 @@ param([string]$Destination)
 $ErrorActionPreference = 'Stop'
 if (!$Destination) {
     $root = Split-Path $PSScriptRoot
-    $Destination = if (Test-Path "$root/wallengine.exe") { $root } else { "$root/target/release" }
+    $Destination = if (Test-Path "$root/WallEngine.exe") { $root } else { "$root/target/release" }
 }
 $Destination = (Resolve-Path -LiteralPath $Destination).Path
-if (!(Test-Path -LiteralPath "$Destination/wallengine.exe" -PathType Leaf)) {
-    throw 'Choose the folder containing wallengine.exe.'
+if (!(Test-Path -LiteralPath "$Destination/WallEngine.exe" -PathType Leaf) -or
+    !((Test-Path -LiteralPath "$Destination/WallEngine.Host.exe" -PathType Leaf) -or
+      (Test-Path -LiteralPath "$Destination/wallengine-host.exe" -PathType Leaf))) {
+    throw 'Choose the folder containing both WallEngine executables.'
 }
 $url = 'https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-dev-x86_64-20261210-git-afd386480c.7z'
 $archiveHash = '9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5'

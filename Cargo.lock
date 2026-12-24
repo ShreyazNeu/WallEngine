@@ -2800,7 +2800,28 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "wallengine"
-version = "1.0.0"
+version = "1.0.1"
+dependencies = [
+ "eframe",
+ "image",
+ "sha2",
+ "wallengine-core",
+ "wallengine-platform-win",
+ "wallengine-renderers",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "wallengine-core"
+version = "1.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "wallengine-host"
+version = "1.0.1"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -2810,16 +2831,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "wallengine-core"
-version = "1.0.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "wallengine-platform-win"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "image",
  "serde",
@@ -2831,7 +2844,7 @@ dependencies = [
 
 [[package]]
 name = "wallengine-probe"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -2840,23 +2853,10 @@ dependencies = [
 
 [[package]]
 name = "wallengine-renderers"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "tracing",
  "wallengine-core",
- "windows 0.62.2",
-]
-
-[[package]]
-name = "wallengine-settings"
-version = "1.0.0"
-dependencies = [
- "eframe",
- "image",
- "sha2",
- "wallengine-core",
- "wallengine-platform-win",
- "wallengine-renderers",
  "windows 0.62.2",
 ]
 

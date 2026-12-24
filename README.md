@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.0.0/WallEngine-1.0.0-windows-x64.zip">Download v1.0.0 for Windows x64</a></strong>
-  · <a href="https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.0.0">Release notes and checksums</a>
+  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.0.1/WallEngine-1.0.1-windows-x64.zip">Download v1.0.1 for Windows x64</a></strong>
+  · <a href="https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.0.1">Release notes and checksums</a>
   · <a href="#quick-start">Quick start</a>
   · <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -39,12 +39,14 @@ The app is portable and runs under your Windows account. No administrator access
 
 ## Quick start
 
-1. **Download the [Windows x64 ZIP](https://github.com/ShreyazNeu/WallEngine/releases/download/v1.0.0/WallEngine-1.0.0-windows-x64.zip).** Choose the portable package on the release page. The GitHub source archives are for developers.
-2. **Extract the entire folder** to a permanent location you can write to. Keep `wallengine.exe` and `wallengine-settings.exe` together.
-3. **Run `wallengine.exe`.** On first launch, Aurora appears behind your icons and the manager opens. No video download is needed for shaders.
+1. **Download the [Windows x64 ZIP](https://github.com/ShreyazNeu/WallEngine/releases/download/v1.0.1/WallEngine-1.0.1-windows-x64.zip).** Choose the portable package on the release page. The GitHub source archives are for developers.
+2. **Extract the entire folder** to a permanent location you can write to. Keep `WallEngine.exe` and `WallEngine.Host.exe` together.
+3. **Open `WallEngine.exe`.** It starts `WallEngine.Host.exe` automatically. On first launch, Aurora appears behind your icons and the manager opens. No video download is needed for shaders.
 4. **Try another wallpaper.** In **Library → Import project**, open [examples/Tide/project.json](examples/Tide/project.json) from the extracted folder. Select **Apply changes**.
 
-WallEngine starts at sign-in by default. To change that, open **Settings → Startup**, clear **Start WallEngine when I sign in** and apply the change.
+**Upgrading from v1.0.0 or earlier?** Exit the old copy from the tray with **Ctrl + Alt + Q** before opening the new folder. Replace any pinned shortcuts with `WallEngine.exe`. Your saved settings stay in place. For video, copy your existing `libmpv-2.dll` into the new folder or run the setup below.
+
+Only the background host starts at sign-in by default. To change that, open **Settings → Startup**, clear **Start WallEngine when I sign in** and apply the change.
 
 ### Play a video
 
@@ -70,7 +72,7 @@ Restart WallEngine and choose **Wallpaper → Open video → Apply changes**. Fo
 
 ## Troubleshooting
 
-**The manager is closed.** Click the tray icon or run `wallengine.exe` again. Launch the host first when using the two individual EXE downloads.
+**The manager is closed.** Click the tray icon or open `WallEngine.exe` again. If you downloaded individual files, put both EXEs from the same release in one folder.
 
 **A video will not play.** Check that `libmpv-2.dll` is next to the host. Hardware decoding depends on the codec and GPU. You can enable software fallback under **Settings → Video decoding** at the cost of higher CPU and battery use.
 
@@ -89,7 +91,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-Open `target/release/wallengine.exe`. The optional video setup script also works from the repository root after a standard release build.
+Open `target/release/wallengine.exe`. Cargo builds the background process as `wallengine-host.exe`. The portable package ships it as `WallEngine.Host.exe`. The optional video setup script also works from the repository root after a standard release build.
 
 ## Contributing
 

@@ -16,7 +16,7 @@ fn compiler() -> PathBuf {
         .unwrap_or_else(|| "rc.exe".into())
 }
 
-pub fn embed(description: &str) {
+pub fn embed(name: &str, description: &str) {
     println!("cargo:rerun-if-changed=../platform-win/resources.rs");
     println!("cargo:rerun-if-changed=../platform-win/assets/logo.png");
     println!("cargo:rerun-if-env-changed=WALLENGINE_RC");
@@ -30,7 +30,6 @@ pub fn embed(description: &str) {
     ico.extend_from_slice(png);
     fs::write(out.join("app.ico"), ico).unwrap();
 
-    let name = env!("CARGO_PKG_NAME");
     let version = env!("CARGO_PKG_VERSION");
     let numeric = version.replace('.', ",");
     let rc = format!(

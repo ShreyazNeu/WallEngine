@@ -63,7 +63,8 @@ impl Manager {
             control::manager_window(child.id(), false);
             return Ok(());
         }
-        let mut cmd = Command::new(env::current_exe()?.with_file_name("wallengine-settings.exe"));
+        let mut cmd = Command::new(env::current_exe()?.with_file_name("WallEngine.exe"));
+        cmd.arg("--manager");
         if self.check {
             cmd.arg("--manager-check");
         }

@@ -22,6 +22,10 @@ use windows::{
     core::{HSTRING, PWSTR},
 };
 
+// Keep the launcher handshake independent of the saved configuration schema.
+// Older hosts must reject Open before they can start the legacy manager.
+const IPC_VERSION: u32 = 2;
+
 fn sid() -> Result<String> {
     // SAFETY: token, aligned buffer and SID stay live until conversion. LocalFree
     // matches the string allocated by ConvertSidToStringSidW.
@@ -114,7 +118,7 @@ pub fn call(action: Action, check: bool) -> Reply {
         write(
             &mut stream,
             &encode(&Request {
-                version: VERSION,
+                version: IPC_VERSION,
                 action,
             })?,
         )?;
@@ -142,7 +146,7 @@ pub fn listen(wake: desktop::Wake, check: bool) -> Result<mpsc::Receiver<Mail>> 
                 }
                 let reply = (|| -> Result<Reply> {
                     let request: Request = decode(&read(&mut stream)?)?;
-                    if request.version != VERSION {
+                    if request.version != IPC_VERSION {
                         return Err("Incompatible settings client".into());
                     }
                     let (respond, wait) = mpsc::channel();

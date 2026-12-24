@@ -2,7 +2,7 @@
 mod resources;
 
 fn main() {
-    resources::embed("WallEngine Wallpaper Host");
+    resources::embed("WallEngine.Host", "WallEngine Background Host");
     println!("cargo:rerun-if-changed=../probe/probe.manifest");
     println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
     println!(

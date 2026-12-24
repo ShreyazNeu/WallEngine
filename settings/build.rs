@@ -2,5 +2,5 @@
 mod resources;
 
 fn main() {
-    resources::embed("WallEngine Settings");
+    resources::embed("WallEngine", "WallEngine");
 }

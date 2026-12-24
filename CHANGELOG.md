@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.0.1) — 2026-12-24
+
+- Open `WallEngine.exe` to launch the manager or bring it back to the front.
+- `WallEngine.Host.exe` handles playback, the tray and silent sign-in. Closing the manager leaves playback running.
+- If an older host is running, the launcher explains how to exit it before upgrading. Existing settings remain compatible.
+
 ## [1.0.0](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.0.0) — 2026-12-24
 
 First published release of the WallEngine prototype for Windows 11 x64.
