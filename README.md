@@ -35,7 +35,7 @@ Start with the built-in Aurora shader, then close the manager. The wallpaper kee
 - A Direct3D 11 graphics device
 - For video setup, PowerShell 7, Windows tar and an internet connection to download libmpv
 
-The app is portable and runs under your Windows account. No administrator access is required. The executables are unsigned. (https://github.com/ShreyazNeu/WallEngine/releases/download/v1.0.0/SHA256SUMS.txt) before opening it.
+The app is portable and runs under your Windows account. No administrator access is required. The executables are unsigned.
 
 ## Quick start
 
