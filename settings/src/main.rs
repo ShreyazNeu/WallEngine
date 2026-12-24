@@ -14,6 +14,22 @@ use wallengine_core::{
 use wallengine_platform_win::control;
 const AURORA: &[u8] = include_bytes!("../../renderers/shaders/aurora.png");
 
+// The host owns the single manager window. Only its child initializes egui.
+fn launch(check: bool) -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    let mut host = exe.with_file_name("WallEngine.Host.exe");
+    if !host.is_file() {
+        // Cargo crate names cannot contain a dot.
+        host = exe.with_file_name("wallengine-host.exe");
+    }
+    let mut command = std::process::Command::new(host);
+    if check {
+        command.args(["--manager-check", "--offscreen"]);
+    }
+    command.arg("--settings").spawn()?;
+    Ok(())
+}
+
 fn main() -> eframe::Result {
     if let Some(path) = std::env::args_os()
         .nth(2)
@@ -30,6 +46,17 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     let check = std::env::args().any(|a| a == "--manager-check");
+    if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("--manager")) {
+        if let Err(error) = launch(check) {
+            if !check {
+                wallengine_platform_win::desktop::warning(&format!(
+                    "Could not start WallEngine.Host.exe. Extract both executables into the same folder.\n\n{error}"
+                ));
+            }
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_icon(theme::icon())
@@ -634,7 +661,7 @@ impl eframe::App for Manager {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         if self.data.is_none() {
-                            ui.label("Launch wallengine.exe to connect, then refresh status.");
+                            ui.label("Reopen WallEngine.exe to reconnect.");
                             return;
                         }
                         ui.add_enabled_ui(

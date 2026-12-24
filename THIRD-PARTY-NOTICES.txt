@@ -1,4 +1,4 @@
-WallEngine 1.0.0 | Windows x64 dependency notices
+WallEngine 1.0.1 | Windows x64 dependency notices
 
 The list includes build dependencies. The numbers reference the license texts below.
 Montserrat and DM Sans notices accompany the font files. The optional libmpv runtime is distributed separately by its upstream maintainers.

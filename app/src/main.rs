@@ -164,6 +164,9 @@ fn main() -> ExitCode {
     match desktop::startup(run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
+            if env::args().nth(1).as_deref() == Some("--settings") {
+                desktop::warning(&format!("Could not open WallEngine. {err}"));
+            }
             error!(%err,"wallpaper stopped");
             ExitCode::FAILURE
         }
@@ -197,7 +200,8 @@ fn run() -> Result<()> {
         first.as_deref(),
         None | Some("--settings" | "--startup" | "--manager-check")
     );
-    let open = resume && !startup && (!check || env::args().any(|s| s == "--settings"));
+    let open = first.as_deref() == Some("--settings")
+        || (check && !startup && env::args().any(|s| s == "--settings"));
     let root = if check {
         root.join("manager-check")
     } else {
@@ -211,7 +215,11 @@ fn run() -> Result<()> {
                     .and_then(|e| e.raw_os_error())
                     == Some(32) =>
         {
-            control::call(if open { Action::Open } else { Action::Read }, check)?;
+            control::call(if open { Action::Open } else { Action::Read }, check).map_err(|error| {
+                if error == "Incompatible settings client" {
+                    "An older version is running. Exit it from the tray or press Ctrl+Alt+Q, then reopen WallEngine.exe.".to_owned()
+                } else { error }
+            })?;
             info!("existing host acknowledged");
             return Ok(());
         }

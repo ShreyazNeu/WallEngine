@@ -16,16 +16,20 @@ pub fn startup(run: impl FnOnce() -> Result<()>) -> Result<()> {
         .map(|_| version.dwBuildNumber);
     info!(?build, "Windows startup check");
     wallengine_core::start(build, run).inspect_err(|&message| {
-        // SAFETY: string storage is live for the synchronous call.
-        unsafe {
-            MessageBoxW(
-                None,
-                &HSTRING::from(message),
-                w!("WallEngine"),
-                MB_ICONWARNING,
-            );
-        }
+        warning(message);
     })?
+}
+
+pub fn warning(message: &str) {
+    // SAFETY: string storage is live for the synchronous call.
+    unsafe {
+        MessageBoxW(
+            None,
+            &HSTRING::from(message),
+            w!("WallEngine"),
+            MB_ICONWARNING,
+        );
+    }
 }
 
 #[derive(Clone, Copy)]
