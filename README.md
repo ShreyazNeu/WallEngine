@@ -5,7 +5,7 @@
 <h1 align="center">WallEngine</h1>
 
 <p align="center">
-  Live wallpapers for Windows 11. Play a local video or run a shader behind your desktop icons.
+  Lightweight Native Wallpaper Engine
 </p>
 
 <p align="center">
