@@ -1,0 +1,14 @@
+[workspace]
+members = ["core", "platform-win", "probe", "renderers", "app", "settings"]
+resolver = "3"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace.package]
+version = "1.0.0"
+license = "GPL-3.0-only"
+repository = "https://github.com/ShreyazNeu/WallEngine"

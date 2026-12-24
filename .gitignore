@@ -1,0 +1,15 @@
+/target/
+/dist/
+*.log
+*.err
+*.pdb
+*.dll
+*.exe
+*.msi
+.env
+.env.*
+!.env.example
+.vs/
+.idea/
+Thumbs.db
+Desktop.ini

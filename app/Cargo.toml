@@ -1,0 +1,14 @@
+[package]
+name = "wallengine"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+edition = "2024"
+
+[dependencies]
+wallengine-core = { path = "../core" }
+wallengine-platform-win = { path = "../platform-win" }
+wallengine-renderers = { path = "../renderers" }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }

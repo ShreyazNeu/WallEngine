@@ -1,0 +1,15 @@
+[package]
+name = "wallengine-renderers"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+edition = "2024"
+
+[dependencies]
+wallengine-core = { path = "../core" }
+tracing = "0.1"
+windows = { version = "0.62.2", features = ["Win32_System_LibraryLoader","Win32_Graphics_Direct3D11","Win32_Graphics_Direct3D","Win32_Graphics_Dxgi_Common","Win32_Graphics_Gdi","Win32_UI_WindowsAndMessaging"] }
+
+[features]
+profile = ["windows/Win32_System_ProcessStatus", "windows/Win32_System_Threading", "windows/Win32_Graphics_Dxgi"]

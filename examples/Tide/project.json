@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Tide",
+  "type": "shader",
+  "source": "tide.hlsl",
+  "fpsCap": 30,
+  "renderScale": 1.0
+}

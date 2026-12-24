@@ -1,0 +1,12 @@
+[package]
+name = "wallengine-probe"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+edition = "2024"
+
+[dependencies]
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
+wallengine-platform-win = { path = "../platform-win" }
