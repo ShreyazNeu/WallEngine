@@ -17,7 +17,7 @@
 
 ![WallEngine showing Aurora, display selection, frame limit and render scale in dark mode](docs/wallengine.png)
 
-**Version 1 is the first published release of the WallEngine prototype.** Start with the built-in Aurora shader, then close the manager. The wallpaper keeps running in the tray. Open the manager again by clicking the robot icon.
+Start with the built-in Aurora shader, then close the manager. The wallpaper keeps running in the tray. Open the manager again by clicking the robot icon.
 
 ## Features
 
@@ -35,7 +35,7 @@
 - A Direct3D 11 graphics device
 - For video setup, PowerShell 7, Windows tar and an internet connection to download libmpv
 
-The app is portable and runs under your Windows account. No administrator access is required. The executables are unsigned. You can compare the ZIP's SHA-256 with [SHA256SUMS.txt](https://github.com/ShreyazNeu/WallEngine/releases/download/v1.0.0/SHA256SUMS.txt) before opening it.
+The app is portable and runs under your Windows account. No administrator access is required. The executables are unsigned. (https://github.com/ShreyazNeu/WallEngine/releases/download/v1.0.0/SHA256SUMS.txt) before opening it.
 
 ## Quick start
 
