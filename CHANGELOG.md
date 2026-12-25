@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.0](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.0) — 2026-12-25
+
+- Install WallEngine and video support with one per-user Windows setup program.
+- Open the manager from desktop and Start menu shortcuts.
+- Remove the app through Windows Settings while keeping your wallpaper library and preferences.
+
 ## [1.0.1](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.0.1) — 2026-12-24
 
 - Open `WallEngine.exe` to launch the manager or bring it back to the front.
