@@ -45,7 +45,14 @@ pub enum State {
     Hidden(Instant),
     Deep,
 }
+const COVER_GRACE: Duration = Duration::from_secs(5);
+
 impl State {
+    /// Retain a ready decoder only during the bounded window-coverage grace period.
+    pub fn hold_video(self, global: Global, cover: Option<Cover>) -> bool {
+        matches!(self, Self::Hidden(_)) && global == Global::default() && cover.is_some()
+    }
+
     pub fn update(self, global: Global, cover: Option<Cover>, now: Instant) -> Self {
         if global.sleeping || global.locked || global.display_off || global.saver {
             return Self::Deep;
@@ -54,7 +61,7 @@ impl State {
             return Self::Active;
         }
         match self {
-            Self::Active => Self::Hidden(now + Duration::from_secs(30)),
+            Self::Active => Self::Hidden(now + COVER_GRACE),
             Self::Hidden(due) if due <= now => Self::Deep,
             _ => self,
         }
@@ -64,6 +71,35 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn video_hold_ends_on_timeout_or_any_global_pause() {
+        let now = Instant::now();
+        let cover = Some(Cover::Maximized);
+        let normal = Global::default();
+        let hidden = State::Active.update(normal, cover, now);
+        assert!(hidden.hold_video(normal, cover));
+        assert!(!hidden.hold_video(
+            Global {
+                manual: true,
+                ..normal
+            },
+            cover
+        ));
+        assert!(!hidden.hold_video(
+            Global {
+                locked: true,
+                ..normal
+            },
+            cover
+        ));
+        assert!(
+            !hidden
+                .update(normal, cover, now + Duration::from_secs(5))
+                .hold_video(normal, cover)
+        );
+        assert!(!hidden.update(normal, None, now).hold_video(normal, None));
+    }
+
     #[test]
     fn cover_is_per_display_and_respects_work_area() {
         let screen = Rect {
@@ -96,14 +132,14 @@ mod tests {
         let g = Global::default();
         let covered = Some(Cover::Fullscreen);
         let a = State::Active.update(g, covered, now);
-        let later = now + Duration::from_secs(29);
+        let later = now + Duration::from_secs(4);
         assert_eq!(a.update(g, Some(Cover::Maximized), later), a);
         assert_eq!(
             a.update(g, covered, later + Duration::from_secs(1)),
             State::Deep
         );
         let b = a.update(g, None, later).update(g, covered, later);
-        assert_eq!(b.update(g, covered, now + Duration::from_secs(30)), b);
+        assert_eq!(b.update(g, covered, now + Duration::from_secs(5)), b);
     }
     #[test]
     fn hard_reasons_release_immediately_and_all_reasons_must_clear() {

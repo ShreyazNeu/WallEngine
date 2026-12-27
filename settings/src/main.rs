@@ -8,7 +8,7 @@ mod library;
 use eframe::egui::*;
 use std::{path::PathBuf, sync::mpsc};
 use wallengine_core::{
-    config::{Action, Config, Reply, Snapshot},
+    config::{Action, Activity, Config, Reply, Snapshot},
     layout::Fit,
 };
 use wallengine_platform_win::control;
@@ -138,12 +138,21 @@ struct Manager {
     status: String,
     error: bool,
     pending: Option<mpsc::Receiver<(Reply, bool)>>,
+    refresh: mpsc::Receiver<()>,
+    background_read: bool,
 }
 impl Manager {
     fn new(ctx: &Context, check: bool) -> Self {
         let prefs = browse::load(check);
         theme::fonts(ctx);
         theme::apply(ctx, prefs.light);
+        let (wake, refresh) = mpsc::sync_channel(1);
+        let repaint = ctx.clone();
+        let _ = control::watch_status(move || {
+            if wake.try_send(()).is_ok() {
+                repaint.request_repaint();
+            }
+        });
         let mut app = Self {
             logo: ctx.load_texture(
                 "robot",
@@ -164,6 +173,8 @@ impl Manager {
             status: "Connecting…".into(),
             error: false,
             pending: None,
+            refresh,
+            background_read: false,
         };
         app.reload(ctx);
         app.request(ctx, Action::Read);
@@ -189,6 +200,19 @@ impl Manager {
             return;
         };
         self.pending = None;
+        if std::mem::take(&mut self.background_read)
+            && let Some(current) = &mut self.data
+        {
+            // A passive refresh must never replace the editor's draft, revision
+            // or validation message, even if the host switched configurations.
+            if let Ok(update) = reply {
+                current.activity = update.activity;
+                current.running = update.running;
+                current.manual = update.manual;
+                current.private_bytes = update.private_bytes;
+            }
+            return;
+        }
         self.error = reply.is_err();
         match reply {
             Ok(data) => {
@@ -287,13 +311,7 @@ impl Manager {
                             ui,
                             &format!("{:.1} MB private RAM", d.private_bytes as f64 / 1e6),
                         );
-                        let status = if d.manual {
-                            "Paused"
-                        } else if d.running.is_empty() {
-                            "Standby"
-                        } else {
-                            "Playing"
-                        };
+                        let status = playback_label(d.manual, !d.running.is_empty(), d.activity);
                         ui.horizontal(|ui| {
                             let (r, _) = ui.allocate_exact_size(vec2(9., 9.), Sense::hover());
                             ui.painter().circle_filled(
@@ -566,9 +584,24 @@ impl Manager {
         });
     }
 }
+fn playback_label(manual: bool, playing: bool, activity: Activity) -> &'static str {
+    match activity {
+        _ if playing && !manual => "Playing",
+        Activity::Releasing => "Releasing memory",
+        _ if manual => "Paused",
+        Activity::Held => "Paused · ready",
+        Activity::Starting => "Starting",
+        Activity::Idle => "Standby",
+    }
+}
+
 impl eframe::App for Manager {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.receive(ctx);
+        if self.pending.is_none() && self.refresh.try_recv().is_ok() {
+            self.background_read = true;
+            self.request(ctx, Action::Read);
+        }
         self.finish_import(ctx);
         self.sidebar(ctx);
         let dirty = self.data.as_ref().is_some_and(|d| d.config != self.draft);
@@ -605,7 +638,7 @@ impl eframe::App for Manager {
                         );
                         let message = if self.library.pending.is_some() {
                             "Preparing project…"
-                        } else if self.pending.is_some() {
+                        } else if self.pending.is_some() && !self.background_read {
                             "Connecting…"
                         } else if self.error {
                             &self.status
@@ -648,7 +681,16 @@ impl eframe::App for Manager {
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if let Some(d) = &self.data
-                            && button(ui, if d.manual { "Resume" } else { "Pause" }, 95., false)
+                            && ui
+                                .add_enabled_ui(self.pending.is_none(), |ui| {
+                                    button(
+                                        ui,
+                                        if d.manual { "Resume" } else { "Pause" },
+                                        95.,
+                                        false,
+                                    )
+                                })
+                                .inner
                                 .clicked()
                         {
                             self.request(ctx, Action::Toggle);
@@ -704,5 +746,24 @@ impl eframe::App for Manager {
                         );
                     });
             });
+    }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::*;
+    #[test]
+    fn coverage_and_release_are_distinct_from_idle() {
+        assert_eq!(
+            playback_label(false, false, Activity::Held),
+            "Paused · ready"
+        );
+        assert_eq!(
+            playback_label(false, false, Activity::Releasing),
+            "Releasing memory"
+        );
+        assert_eq!(playback_label(false, false, Activity::Idle), "Standby");
+        assert_eq!(playback_label(false, true, Activity::Held), "Playing");
+        assert_eq!(playback_label(true, false, Activity::Idle), "Paused");
     }
 }

@@ -95,7 +95,7 @@ impl Desktop {
             coverage,
             fixture_pid,
             surfaces: Surfaces::new(),
-            // Attach in surface() after the static fallback is ready.
+            // Attach hidden in surface(). The host gates visibility on a static fallback.
             displays: monitors()?,
             listener,
         })
