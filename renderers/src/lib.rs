@@ -40,6 +40,24 @@ pub struct Video {
 }
 
 impl Video {
+    /// Only the renderer worker calls libmpv. Keep its last presented frame
+    /// attached until the desktop is exposed or the host requests teardown.
+    pub fn set_paused(&self, paused: bool) -> Result<()> {
+        let value = if paused { "yes" } else { "no" };
+        self.client.command(&["set", "pause", value])?;
+        if self.client.get(c"pause").as_deref() != Some(value) {
+            return Err("video pause state was not applied".into());
+        }
+        Ok(())
+    }
+
+    pub fn snapshot(&self, path: &std::path::Path) -> Result<()> {
+        self.client.command(&[
+            "screenshot-to-file",
+            path.to_str().ok_or("invalid preview path")?,
+            "video",
+        ])
+    }
     fn verify_filter(&self) -> Result<()> {
         let number = |key| self.client.get(key).and_then(|n| n.parse::<f64>().ok());
         let rate = number(c"estimated-vf-fps");
@@ -131,6 +149,20 @@ impl Renderer for Video {
             ),
             // Convert the one-off poster on CPU to avoid retaining GPU screenshot targets.
             ("screenshot-sw", "yes"),
+            (
+                "screenshot-format",
+                if source
+                    .poster
+                    .as_deref()
+                    .and_then(std::path::Path::extension)
+                    .is_some_and(|ext| ext == "png")
+                {
+                    "png"
+                } else {
+                    "jpg"
+                },
+            ),
+            ("screenshot-jpeg-quality", "90"),
             ("osd-level", "0"),
             ("cache", "no"),
             ("demuxer-max-bytes", "1MiB"),
@@ -204,11 +236,7 @@ impl Renderer for Video {
                         #[cfg(feature = "profile")]
                         profile::snapshot("decoded", true);
                         if let Some(path) = &self.source.poster {
-                            self.client.command(&[
-                                "screenshot-to-file",
-                                path.to_str().ok_or("invalid preview path")?,
-                                "video",
-                            ])?;
+                            self.snapshot(path)?;
                         }
                         #[cfg(feature = "profile")]
                         profile::snapshot("ready", true);

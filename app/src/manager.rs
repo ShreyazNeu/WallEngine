@@ -1,17 +1,27 @@
 use super::*;
 use std::process::{Child, Command};
-use wallengine_core::config::{Action, Snapshot};
+use wallengine_core::config::{Action, Activity, Snapshot};
 use wallengine_platform_win::control;
 
 pub(super) struct Manager {
     pub config: Config,
     pub check: bool,
+    pub retired: Vec<PathBuf>,
     root: PathBuf,
     mail: Option<mpsc::Receiver<control::Mail>>,
     child: Option<Child>,
     revision: u64,
 }
 impl Manager {
+    pub fn notify_status(&mut self) {
+        if let Some(child) = &mut self.child {
+            match child.try_wait() {
+                Ok(None) => control::signal_status(child.id()),
+                Ok(Some(_)) => self.child = None,
+                Err(e) => tracing::warn!(%e, "manager status unavailable"),
+            }
+        }
+    }
     pub fn new(
         root: PathBuf,
         config: Config,
@@ -32,6 +42,7 @@ impl Manager {
             check,
             child: None,
             revision: 1,
+            retired: Vec::new(),
         })
     }
     pub fn project(&self, key: &str, opts: &mut Options) -> Result<()> {
@@ -137,12 +148,29 @@ impl Manager {
                 running: outputs
                     .iter()
                     .filter(|(_, o)| {
-                        o.job.as_ref().is_some_and(|j| {
-                            j.startup.is_none() && !j.cancel.load(Ordering::Acquire)
-                        })
+                        o.state == State::Active
+                            && o.job.as_ref().is_some_and(|j| {
+                                j.startup.is_none() && !j.cancel.load(Ordering::Acquire)
+                            })
                     })
                     .map(|(k, _)| k.clone())
                     .collect(),
+                activity: outputs
+                    .values()
+                    .filter_map(|out| {
+                        let job = out.job.as_ref()?;
+                        Some(if job.cancel.load(Ordering::Acquire) {
+                            Activity::Releasing
+                        } else if job.startup.is_some() {
+                            Activity::Starting
+                        } else if matches!(out.state, State::Hidden(_)) {
+                            Activity::Held
+                        } else {
+                            Activity::Idle
+                        })
+                    })
+                    .max()
+                    .unwrap_or_default(),
                 preview: (old.video == self.config.video && poster.is_file())
                     .then(|| poster.to_owned()),
                 private_bytes: control::private_bytes(),

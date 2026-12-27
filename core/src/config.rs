@@ -145,12 +145,24 @@ impl Config {
         Ok(cfg)
     }
 }
+/// Highest priority transient state across all displays.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Activity {
+    #[default]
+    Idle,
+    Held,
+    Starting,
+    Releasing,
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Snapshot {
     pub config: Config,
     pub monitors: Vec<Monitor>,
     pub manual: bool,
     pub running: Vec<String>,
+    #[serde(default)]
+    pub activity: Activity,
     pub preview: Option<PathBuf>,
     pub private_bytes: usize,
     pub revision: u64,

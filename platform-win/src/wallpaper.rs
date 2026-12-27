@@ -155,6 +155,12 @@ impl Wallpaper {
         self.apply_to(preview, None)
     }
     pub fn apply_to(&self, preview: &Path, only: Option<&str>) -> Result<()> {
+        self.apply_picture(preview, only, false)
+    }
+    pub fn refresh_owned(&self, preview: &Path, id: &str) -> Result<()> {
+        self.apply_picture(preview, Some(id), true)
+    }
+    fn apply_picture(&self, preview: &Path, only: Option<&str>, refresh: bool) -> Result<()> {
         self.validate(preview)?;
         let path = preview.to_str().ok_or("invalid preview path")?;
         // SAFETY: query only connected monitors on the owning COM thread.
@@ -182,6 +188,10 @@ impl Wallpaper {
                 let original = match prior {
                     Some(n) if state.pictures[n].owns(&current) => {
                         state.pictures[n].original.clone()
+                    }
+                    _ if refresh => {
+                        info!("leaving changed Windows picture untouched during deep pause");
+                        return Ok(());
                     }
                     _ => current.clone(),
                 };
@@ -245,6 +255,25 @@ impl Wallpaper {
             }
         }
         Ok(true)
+    }
+    /// Only paths generated in this process are candidates. Disconnected
+    /// monitors and interrupted transactions can still reference an older file.
+    pub fn prune_previews(&self, retired: &mut Vec<PathBuf>) -> Result<()> {
+        let journal = self.read()?;
+        retired.retain(|file| {
+            let Some(path) = file.to_str() else {
+                return true;
+            };
+            if journal.as_ref().is_some_and(|j| {
+                j.pictures
+                    .iter()
+                    .any(|p| p.owns(path) || p.original == path)
+            }) {
+                return true;
+            }
+            fs::remove_file(file).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)
+        });
+        Ok(())
     }
     pub fn restore(&self) -> Result<()> {
         let Some(mut state) = self.read()? else {

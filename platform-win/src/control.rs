@@ -26,6 +26,46 @@ use windows::{
 // Older hosts must reject Open before they can start the legacy manager.
 const IPC_VERSION: u32 = 2;
 
+fn status_name(pid: u32) -> HSTRING {
+    HSTRING::from(format!(r"Local\WallEngine.Status.{pid}"))
+}
+
+/// A wakeup only. The manager reads the actual state over its existing pipe.
+pub fn signal_status(pid: u32) {
+    // SAFETY: the name lives through OpenEventW and we own the returned handle.
+    unsafe {
+        if let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, &status_name(pid)) {
+            let _ = SetEvent(event);
+            let _ = CloseHandle(event);
+        }
+    }
+}
+
+/// Wait only in the on-demand manager. Coalesce transitions and resample once
+/// after deferred graphics allocations have had time to settle.
+pub fn watch_status(notify: impl Fn() + Send + 'static) -> Result<()> {
+    // SAFETY: default security, auto-reset, and a valid name for this call.
+    let event = unsafe { CreateEventW(None, false, false, &status_name(std::process::id()))? };
+    // SAFETY: transfer the newly created handle exactly once to the waiting thread.
+    let owned = unsafe { std::os::windows::io::OwnedHandle::from_raw_handle(event.0) };
+    thread::Builder::new()
+        .name("status".into())
+        .spawn(move || {
+            let mut timeout = 12_000;
+            loop {
+                // SAFETY: owned keeps the event alive for the entire wait.
+                let result = unsafe { WaitForSingleObject(HANDLE(owned.as_raw_handle()), timeout) };
+                timeout = match result {
+                    WAIT_OBJECT_0 => 12_000,
+                    WAIT_TIMEOUT => INFINITE,
+                    _ => break,
+                };
+                notify();
+            }
+        })?;
+    Ok(())
+}
+
 fn sid() -> Result<String> {
     // SAFETY: token, aligned buffer and SID stay live until conversion. LocalFree
     // matches the string allocated by ConvertSidToStringSidW.
@@ -397,6 +437,17 @@ mod tests {
                 format!("\"{}\" --startup", std::env::current_exe()?.display())
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn manager_receives_status_wakeup() -> Result<()> {
+        let (tx, rx) = mpsc::channel();
+        watch_status(move || {
+            let _ = tx.send(());
+        })?;
+        signal_status(std::process::id());
+        rx.recv_timeout(Duration::from_secs(2))?;
         Ok(())
     }
 

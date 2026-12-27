@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod manager;
+mod preview;
 use manager::Manager;
 use std::time::Instant;
 use std::{
@@ -275,7 +276,7 @@ fn run() -> Result<()> {
         opts.check && env::args().any(|s| s == "--offscreen"),
     )?;
     let mut manager = Manager::new(root.clone(), cfg, &mut desktop, enabled, check)?;
-    if enabled {
+    if enabled && !startup {
         control::save(&root, &manager.config)?;
         if !check {
             control::startup(manager.config.autostart)?;
@@ -291,6 +292,15 @@ fn run() -> Result<()> {
         opts.cache = None;
         if let Some(key) = &manager.config.project {
             manager.project(key, &mut opts)?;
+        }
+        if !opts.shader
+            && opts.supplied.is_none()
+            && (!opts.check || manager.check)
+            && let Some(path) = preview::cached(&root, &opts.file)
+            && wallpaper.validate(&path).is_ok()
+        {
+            info!("reusing video preview");
+            opts.supplied = Some(path);
         }
         let restart = play_selection(&opts, &root, &wallpaper, &mut desktop, &mut manager)?;
         if !restart {
@@ -321,28 +331,28 @@ fn play_selection(
             return Err("expected PNG or JPEG preview".into());
         }
         poster.set_extension(ext);
-        wallpaper.validate(source)?;
         fs::copy(source, &poster)?;
     } else if opts.shader {
         fs::write(&poster, shader::PREVIEW)?;
+    } else {
+        poster.set_extension("jpg");
     }
-    if opts.shader || opts.supplied.is_some() {
-        if opts.check {
-            wallpaper.validate(&poster)?;
-        } else {
-            wallpaper.apply(&poster)?;
-        }
-    }
-    manager.overrides(wallpaper, desktop, opts.check)?;
     let mut restart = false;
-    let outcome = session(opts, &poster, wallpaper, desktop, manager, &mut restart);
-    if !opts.check && outcome.is_ok() {
-        wallpaper.restore()?;
-    }
-    if opts.check || outcome.is_ok() {
+    session(opts, &poster, wallpaper, desktop, manager, &mut restart)?;
+    if opts.check {
         let _ = fs::remove_file(poster);
+    } else {
+        // A selection change is not an exit. The journal carries the original
+        // picture through the switch, even when the next decoder fails.
+        if !restart {
+            wallpaper.restore()?;
+        } else {
+            info!("retaining preview across selection change");
+        }
+        manager.retired.push(poster);
+        wallpaper.prune_previews(&mut manager.retired)?;
     }
-    outcome.map(|_| restart)
+    Ok(restart)
 }
 
 use std::{collections::BTreeMap, time::Duration};
@@ -368,12 +378,26 @@ fn session(
     manager: &mut Manager,
     restart: &mut bool,
 ) -> Result<()> {
+    let started = Instant::now();
     let mut outputs = BTreeMap::<String, Output>::new();
     let mut needs_preview = !opts.shader && opts.supplied.is_none();
+    // Start hidden workers before the synchronous Windows wallpaper update.
+    // Never reveal a surface until its fallback has been installed.
+    let mut prepare = Some(|desktop: &Desktop, manager: &Manager| -> Result<()> {
+        if opts.shader || opts.supplied.is_some() {
+            if opts.check {
+                wallpaper.validate(poster)?;
+            } else {
+                wallpaper.apply(poster)?;
+            }
+        }
+        manager.overrides(wallpaper, desktop, opts.check)
+    });
     let mut generating = None::<String>;
     let mut eco = false;
     let mut layout = false;
     let mut cycles = 0;
+    let mut still_number = 0u64;
     let mut due = None;
     let check_end = if manager.check {
         let seconds = if env::args().any(|s| s == "--offscreen") {
@@ -404,6 +428,7 @@ fn session(
                 return Ok(());
             }
             let mut global = desktop.global.get();
+            let mut status_changed = false;
             if due.is_some_and(|d| now >= d) {
                 due = None;
                 if global.manual {
@@ -421,6 +446,7 @@ fn session(
                 while let Some(job) = &mut out.job {
                     match job.notices.try_recv() {
                         Ok(Notice::Ready(generated)) => {
+                            status_changed = true;
                             if generated {
                                 if opts.check {
                                     wallpaper.validate(poster)?;
@@ -429,21 +455,47 @@ fn session(
                                 }
                                 manager.overrides(wallpaper, desktop, opts.check)?;
                                 needs_preview = false;
+                                if (!opts.check || manager.check)
+                                    && let Some(root) = poster.parent()
+                                    && let Err(err) = preview::remember(root, &opts.file, poster)
+                                {
+                                    tracing::warn!(%err, "preview cache unavailable");
+                                }
                                 generating = None;
                             }
                             job.startup = None;
-                            if !job.cancel.load(Ordering::Acquire) && !layout {
+                            if !job.cancel.load(Ordering::Acquire)
+                                && !layout
+                                && out.state == State::Active
+                            {
                                 desktop.visible(id, true, out.shader)?;
                                 if out.shader {
                                     info!(id, "live shader visible");
                                 } else {
-                                    info!(id, "live video visible");
+                                    info!(
+                                        id,
+                                        elapsed_ms = started.elapsed().as_millis() as u64,
+                                        "live video visible"
+                                    );
                                 }
                             }
                         }
                         Ok(Notice::Stopped) | Err(mpsc::TryRecvError::Disconnected) => {
+                            status_changed = true;
                             let job = out.job.take().ok_or("missing job")?;
+                            let still = job.still.get().cloned();
                             out.position = job.join()?;
+                            if let Some(path) = still.filter(|p| p.is_file()) {
+                                if !layout
+                                    && global == Default::default()
+                                    && out.state == State::Deep
+                                    && let Err(err) = wallpaper.refresh_owned(&path, id)
+                                {
+                                    tracing::warn!(%err, "could not refresh paused frame");
+                                }
+                                manager.retired.push(path);
+                                wallpaper.prune_previews(&mut manager.retired)?;
+                            }
                             if generating.as_ref() == Some(id) {
                                 generating = None;
                             }
@@ -482,18 +534,48 @@ fn session(
                 } else {
                     State::Deep
                 };
+                let expired = matches!(out.state, State::Hidden(t) if t <= now)
+                    && state == State::Deep
+                    && global == Default::default()
+                    && cover.is_some()
+                    && settings.enabled;
                 if state != out.state {
+                    status_changed = true;
                     info!(id, ?state, ?global, ?cover, "pause policy");
                     out.state = state;
                 }
                 if let State::Hidden(t) = state {
                     earliest(&mut deadline, t);
                 }
+                if !layout
+                    && !out.shader
+                    && let Some(job) = &out.job
+                    && job.startup.is_none()
+                    && !job.cancel.load(Ordering::Acquire)
+                {
+                    if state.hold_video(global, cover) {
+                        job.set_hold(true);
+                        continue;
+                    }
+                    if state == State::Active {
+                        job.set_hold(false);
+                    }
+                }
                 if layout || state != State::Active {
                     if let Some(job) = &out.job {
                         if !job.cancel.load(Ordering::Acquire) {
                             if !layout {
                                 desktop.visible(id, false, out.shader)?;
+                                // Only a long, uninterrupted coverage pause needs a still.
+                                // Never capture on lock, power, manual pause or shutdown.
+                                if expired && !out.shader && !opts.check {
+                                    let stamp =
+                                        SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+                                    still_number += 1;
+                                    let path = poster
+                                        .with_file_name(format!("held-{stamp}-{still_number}.jpg"));
+                                    let _ = job.still.set(path);
+                                }
                             }
                             job.cancel();
                         }
@@ -534,6 +616,7 @@ fn session(
                         generate.then(|| poster.to_owned()),
                         desktop.wake(),
                     )?);
+                    status_changed = true;
                 }
                 if let Some(job) = &out.job {
                     if let Some(t) = job.startup {
@@ -545,6 +628,12 @@ fn session(
                     }
                     ready &= !job.cancel.load(Ordering::Acquire);
                 }
+            }
+            if status_changed {
+                manager.notify_status();
+            }
+            if let Some(apply) = prepare.take() {
+                apply(desktop, manager)?;
             }
             if !layout && !any_active && ready && !eco {
                 if shader::live_targets() != 0 {
@@ -648,6 +737,9 @@ fn session(
                     }
                 }
             }
+            if let Some(path) = job.still.get() {
+                manager.retired.push(path.clone());
+            }
             match job.join() {
                 Ok(pos) => info!(
                     id,
@@ -663,6 +755,10 @@ fn session(
     }
     if eco {
         policy::eco(false)?;
+    }
+    // Attachment or device creation failed before the first message wait.
+    if let Some(apply) = prepare {
+        apply(desktop, manager)?;
     }
     result.and(cleanup)
 }

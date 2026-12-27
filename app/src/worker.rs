@@ -7,6 +7,8 @@ pub(super) enum Notice {
 
 pub(super) struct Job {
     pub(super) cancel: Arc<AtomicBool>,
+    hold: Arc<AtomicBool>,
+    pub(super) still: Arc<std::sync::OnceLock<PathBuf>>,
     timer: Option<Arc<FrameTimer>>,
     worker: thread::JoinHandle<std::result::Result<Playback, wallengine_renderers::Failure>>,
     pub(super) notices: mpsc::Receiver<Notice>,
@@ -23,6 +25,10 @@ impl Job {
     ) -> Result<Self> {
         let cancel = Arc::new(AtomicBool::new(false));
         let request = cancel.clone();
+        let hold = Arc::new(AtomicBool::new(false));
+        let requested_hold = hold.clone();
+        let still = Arc::new(std::sync::OnceLock::<PathBuf>::new());
+        let capture = still.clone();
         let timer = opts.shader.then(FrameTimer::new).transpose()?.map(Arc::new);
         let worker_timer = timer.clone();
         let bounds = monitor.bounds;
@@ -87,16 +93,34 @@ impl Job {
                 let mut p = Video::resume(source, start.seconds)?;
                 p.resize(bounds.width as u32, bounds.height as u32)?;
                 let mut ready = false;
+                let mut paused = false;
                 while !request.load(Ordering::Acquire) {
                     if p.frame()? && !ready {
                         ready = true;
                         notify(Notice::Ready(generate));
+                    }
+                    let desired = requested_hold.load(Ordering::Acquire);
+                    if ready && paused != desired {
+                        p.set_paused(desired)?;
+                        paused = desired;
+                        if paused {
+                            info!("video held");
+                        } else {
+                            info!("video resumed");
+                        }
                     }
                     thread::park();
                 }
                 if !ready {
                     p.destroy();
                     return Ok(start);
+                }
+                if paused
+                    && let Some(path) = capture.get()
+                    && let Err(err) = p.snapshot(path)
+                {
+                    let _ = fs::remove_file(path);
+                    tracing::warn!(%err, "keeping existing static preview");
                 }
                 Ok(Playback {
                     seconds: p.pause()?,
@@ -108,11 +132,18 @@ impl Job {
         });
         Ok(Self {
             cancel,
+            hold,
+            still,
             timer,
             worker,
             notices,
             startup: Some(launch + Duration::from_secs(15)),
         })
+    }
+    pub(super) fn set_hold(&self, hold: bool) {
+        if self.hold.swap(hold, Ordering::AcqRel) != hold {
+            self.worker.thread().unpark();
+        }
     }
     pub(super) fn cancel(&self) {
         if self.cancel.swap(true, Ordering::AcqRel) {

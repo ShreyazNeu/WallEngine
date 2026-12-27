@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.1) — 2026-12-27
+
+- Keep a preview visible when switching wallpapers to avoid flashing the Windows background.
+- Reuse the last video preview on startup and avoid redundant sign-in settings writes.
+- Resume video quickly after brief window coverage and release the decoder after five seconds of continuous coverage.
+- Refresh playback status and private RAM automatically without discarding unsaved edits.
+
 ## [1.1.0](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.0) — 2026-12-25
 
 - Install WallEngine and video support with one per-user Windows setup program.

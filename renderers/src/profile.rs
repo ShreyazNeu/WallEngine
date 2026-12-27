@@ -64,6 +64,9 @@ fn gpu(stage: &str) -> windows::core::Result<()> {
 pub fn configure(client: &super::Client) -> super::Result<()> {
     match std::env::var("WALLENGINE_PROFILE").as_deref() {
         Ok("extra4") => client.option("hwdec-extra-frames", "4")?,
+        // Compare presentation paths with the same native D3D11VA input.
+        Ok("blit") => client.option("d3d11-flip", "no")?,
+        Ok("gpu-next") => client.option("vo", "gpu-next")?,
         Ok("gpu-preview") => client.option("screenshot-sw", "no")?,
         Ok("baseline") => {}
         Err(std::env::VarError::NotPresent) => return Ok(()),
