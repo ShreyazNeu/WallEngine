@@ -9,15 +9,13 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.1/WallEngine-Setup.exe">Download WallEngine Setup.exe · v1.1.1 · Windows x64</a></strong>
+  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.1/WallEngine-Setup.exe">Download WallEngine</a></strong>
   · <a href="https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.1">Release notes and checksums</a>
   · <a href="#quick-start">Quick start</a>
   · <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
 ![WallEngine showing Aurora, display selection, frame limit and render scale in dark mode](docs/wallengine.png)
-
-Start with the built-in Aurora shader, then close the manager. The wallpaper keeps running in the tray. Open the manager again by clicking the robot icon.
 
 ## Features
 
