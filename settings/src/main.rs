@@ -195,6 +195,21 @@ impl Manager {
             ctx.request_repaint();
         });
     }
+    fn update_poster(&mut self, ctx: &Context, data: &Snapshot) {
+        let path = data
+            .preview
+            .as_ref()
+            .filter(|_| data.config.video.is_some());
+        if self.path.as_ref() == path {
+            return;
+        }
+        self.poster = path
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| texture(ctx, &b));
+        // The file can still be in progress on the first read. Retry on Ready.
+        self.path = path.filter(|_| self.poster.is_some()).cloned();
+    }
+
     fn receive(&mut self, ctx: &Context) {
         let Some(Ok((reply, saved))) = self.pending.as_ref().map(|rx| rx.try_recv()) else {
             return;
@@ -207,9 +222,15 @@ impl Manager {
             // or validation message, even if the host switched configurations.
             if let Ok(update) = reply {
                 current.activity = update.activity;
-                current.running = update.running;
+                current.running.clone_from(&update.running);
                 current.manual = update.manual;
                 current.private_bytes = update.private_bytes;
+                if current.revision == update.revision
+                    && current.config.video == update.config.video
+                {
+                    current.preview = update.preview.clone();
+                    self.update_poster(ctx, &update);
+                }
             }
             return;
         }
@@ -231,17 +252,7 @@ impl Manager {
                 {
                     self.selected = None;
                 }
-                if self.path != data.preview {
-                    self.path = data.preview.clone();
-                    self.poster = if data.config.video.is_some() {
-                        self.path
-                            .as_ref()
-                            .and_then(|p| std::fs::read(p).ok())
-                            .and_then(|b| texture(ctx, &b))
-                    } else {
-                        None
-                    };
-                }
+                self.update_poster(ctx, &data);
                 self.status = if saved {
                     "Settings saved".into()
                 } else {
@@ -270,14 +281,15 @@ impl Manager {
                     ui.image((self.logo.id(), vec2(42., 42.)));
                     ui.label(label("WallEngine", 18., colors(ui).text).strong());
                 });
-                ui.add_space(30.);
+                let compact = ui.available_height() < 410.;
+                ui.add_space(if compact { 12. } else { 30. });
                 for (i, title) in ["Wallpaper", "Displays", "Settings", "Library", "Recent"]
                     .iter()
                     .enumerate()
                 {
                     let active = self.page == i;
                     let res = ui.add_sized(
-                        [ui.available_width(), 40.],
+                        [ui.available_width(), if compact { 36. } else { 40. }],
                         Button::new(
                             label(
                                 *title,
@@ -387,31 +399,46 @@ impl Manager {
         );
         ui.add_space(8.);
         ui.separator();
+        let compact = width < 280.;
         ui.horizontal_wrapped(|ui| {
+            let action_width = ((width - ui.spacing().item_spacing.x) / 2.).min(142.);
             if self.selected.is_some() {
-                if button(ui, "Browse library", 142., false).clicked() {
+                if button(ui, "Browse library", action_width, false).clicked() {
                     self.page = 3;
                 }
-                if button(ui, "Global settings", 145., false).clicked() {
+                if button(ui, "Global settings", action_width, false).clicked() {
                     self.selected = None;
                 }
                 return;
             }
             if let Some(t) = &self.aurora {
                 let b = Button::image_and_text(
-                    Image::new((t.id(), vec2(58., 33.))).corner_radius(5),
+                    Image::new((
+                        t.id(),
+                        if compact {
+                            vec2(40., 23.)
+                        } else {
+                            vec2(58., 33.)
+                        },
+                    ))
+                    .corner_radius(5),
                     "Aurora",
                 )
                 .selected(self.draft.video.is_none() && self.current().is_none())
                 .corner_radius(8);
-                if ui.add_sized([142., 48.], b).clicked() {
+                if ui.add_sized([action_width, 46.], b).clicked() {
                     self.draft.project = None;
                     self.selected = None;
                     self.draft.video = None;
                     self.draft.preview = None;
                 }
             }
-            if button(ui, "+  Open video", 123., false).clicked()
+            if ui
+                .add_sized(
+                    [action_width, 46.],
+                    Button::new("+ Open video").corner_radius(8),
+                )
+                .clicked()
                 && let Some(file) = control::choose_video()
             {
                 self.draft.project = None;
@@ -426,7 +453,17 @@ impl Manager {
         let Some(data) = &self.data else {
             return;
         };
-        tile(ui).show(ui, |ui| {
+        let short = ui.ctx().screen_rect().height() < 520.;
+        let panel = if short {
+            tile(ui).inner_margin(Margin::symmetric(14, 12))
+        } else {
+            tile(ui)
+        };
+        panel.show(ui, |ui| {
+            if short {
+                ui.spacing_mut().item_spacing.y = 4.;
+                ui.spacing_mut().button_padding.y = 4.;
+            }
             ui.set_min_width(ui.available_width());
             section(ui, "Output");
             let name = self
@@ -521,7 +558,7 @@ impl Manager {
                 tag(
                     ui,
                     &format!(
-                        "{} × {}    /    {}% DPI    /    {}",
+                        "{} × {}   ·   {}%   ·   {}",
                         m.bounds.width,
                         m.bounds.height,
                         m.dpi * 100 / 96,

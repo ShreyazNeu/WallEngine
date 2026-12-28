@@ -464,6 +464,12 @@ fn session(
                                 generating = None;
                             }
                             job.startup = None;
+                            if !out.shader
+                                && !job.cancel.load(Ordering::Acquire)
+                                && manager.config.selection(id).is_none()
+                            {
+                                manager.video_ready();
+                            }
                             if !job.cancel.load(Ordering::Acquire)
                                 && !layout
                                 && out.state == State::Active
@@ -484,7 +490,16 @@ fn session(
                             status_changed = true;
                             let job = out.job.take().ok_or("missing job")?;
                             let still = job.still.get().cloned();
-                            out.position = job.join()?;
+                            let opening_video = !out.shader
+                                && job.startup.is_some()
+                                && manager.config.selection(id).is_none();
+                            out.position = match job.join() {
+                                Err(err) if opening_video => {
+                                    manager.restore_selection()?;
+                                    return Err(err);
+                                }
+                                result => result?,
+                            };
                             if let Some(path) = still.filter(|p| p.is_file()) {
                                 if !layout
                                     && global == Default::default()
@@ -621,6 +636,9 @@ fn session(
                 if let Some(job) = &out.job {
                     if let Some(t) = job.startup {
                         if t <= now {
+                            if !out.shader && manager.config.selection(id).is_none() {
+                                manager.restore_selection()?;
+                            }
                             return Err("first frame timed out".into());
                         }
                         earliest(&mut deadline, t);
