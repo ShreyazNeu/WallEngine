@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.2](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.2) — Suttle Polish · 2026-12-28
+
+- Keep controls and dividers aligned in compact windows, including Output and Recent.
+- Refresh the video preview when the first frame arrives at startup or after a wallpaper change.
+- Restore the previous wallpaper selection if a newly applied default video fails before its first frame. Reopen WallEngine after the host exits.
+
 ## [1.1.1](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.1) — 2026-12-27
 
 - Keep a preview visible when switching wallpapers to avoid flashing the Windows background.

@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.1/WallEngine-Setup.exe">Download WallEngine</a></strong>
-  · <a href="https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.1">Release notes and checksums</a>
+  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.2/WallEngine-Setup.exe">Download WallEngine</a></strong>
+  · <a href="https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.2">Release notes and checksums</a>
   · <a href="#quick-start">Quick start</a>
   · <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -38,7 +38,7 @@ Setup installs for your Windows account without administrator permission. The in
 ## Quick start
 
 1. **Exit any running copy** with **Ctrl + Alt + Q**. Setup preserves your settings. Older portable folders stay in place.
-2. **[Download WallEngine Setup.exe](https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.1/WallEngine-Setup.exe)** and run it. Setup verifies the video archive and DLL automatically.
+2. **[Download WallEngine Setup.exe](https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.2/WallEngine-Setup.exe)** and run it. Setup verifies the video archive and DLL automatically.
 3. **Open WallEngine** from your desktop or Start menu. Both shortcuts open `WallEngine.exe`, which starts `WallEngine.Host.exe` for playback.
 4. Try Aurora or import `examples\Tide\project.json` from the installation folder in **Library → Import project**.
 

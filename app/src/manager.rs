@@ -11,6 +11,8 @@ pub(super) struct Manager {
     mail: Option<mpsc::Receiver<control::Mail>>,
     child: Option<Child>,
     revision: u64,
+    // Keep the last selection across rapid Apply requests until a first frame.
+    previous: Option<Config>,
 }
 impl Manager {
     pub fn notify_status(&mut self) {
@@ -42,8 +44,23 @@ impl Manager {
             check,
             child: None,
             revision: 1,
+            previous: None,
             retired: Vec::new(),
         })
+    }
+    pub fn video_ready(&mut self) {
+        self.previous = None;
+    }
+    pub fn restore_selection(&mut self) -> Result<()> {
+        if let Some(old) = self.previous.take() {
+            // Preserve unrelated changes such as startup and display preferences.
+            self.config.video = old.video;
+            self.config.preview = old.preview;
+            self.config.project = old.project;
+            control::save(&self.root, &self.config)?;
+            info!("restored previous wallpaper after video failed to start");
+        }
+        Ok(())
     }
     pub fn project(&self, key: &str, opts: &mut Options) -> Result<()> {
         let dir = self.root.join("library").join(key);
@@ -135,6 +152,11 @@ impl Manager {
                             let _ = control::startup(old.autostart);
                         }
                         return Err(err);
+                    }
+                    if config.video.is_none() {
+                        self.previous = None;
+                    } else if config.video != old.video && self.previous.is_none() {
+                        self.previous = Some(old.clone());
                     }
                     self.config = config;
                     self.revision += 1;
