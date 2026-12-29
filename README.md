@@ -5,17 +5,32 @@
 <h1 align="center">WallEngine</h1>
 
 <p align="center">
-  Lightweight Native Wallpaper Engine
+  Live video and shader wallpapers for Windows 11
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.2/WallEngine-Setup.exe">Download WallEngine</a></strong>
-  · <a href="https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.2">Release notes and checksums</a>
+  <strong><a href="https://github.com/ShreyazNeu/WallEngine/releases/download/v1.2.0/WallEngine-Setup.exe">Download WallEngine</a></strong>
+  · <a href="https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.2.0">Release notes and checksums</a>
   · <a href="#quick-start">Quick start</a>
   · <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
 ![WallEngine showing Aurora, display selection, frame limit and render scale in dark mode](docs/wallengine.png)
+
+Choose a video or the built-in Aurora shader, adjust each display, then close the window. The wallpaper keeps playing in the background. Click the robot in the system tray to reopen the manager.
+
+## New in 1.2.0
+
+The redesigned manager pairs monochrome controls with clearer navigation, short switch animations and more readable status messages. Compact windows have better spacing, and you can hover over long titles to see the full name. The wallpaper engine and playback settings are unchanged.
+
+<details>
+<summary>See Settings in light mode</summary>
+
+![Light settings panel with appearance, wallpaper folder, startup and video decoding controls](docs/settings-light.png)
+
+Choose **Settings → Appearance** to switch themes. WallEngine saves the theme immediately. Use **Apply changes** for playback and startup preferences.
+
+</details>
 
 ## Features
 
@@ -38,7 +53,7 @@ Setup installs for your Windows account without administrator permission. The in
 ## Quick start
 
 1. **Exit any running copy** with **Ctrl + Alt + Q**. Setup preserves your settings. Older portable folders stay in place.
-2. **[Download WallEngine Setup.exe](https://github.com/ShreyazNeu/WallEngine/releases/download/v1.1.2/WallEngine-Setup.exe)** and run it. Setup verifies the video archive and DLL automatically.
+2. **[Download WallEngine Setup.exe](https://github.com/ShreyazNeu/WallEngine/releases/download/v1.2.0/WallEngine-Setup.exe)** and run it. Setup verifies the video archive and DLL automatically.
 3. **Open WallEngine** from your desktop or Start menu. Both shortcuts open `WallEngine.exe`, which starts `WallEngine.Host.exe` for playback.
 4. Try Aurora or import `examples\Tide\project.json` from the installation folder in **Library → Import project**.
 

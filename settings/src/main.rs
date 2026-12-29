@@ -92,13 +92,15 @@ fn button(ui: &mut Ui, text: &str, width: f32, primary: bool) -> Response {
     } else {
         (colors(ui).soft, colors(ui).text)
     };
-    ui.add_sized(
+    let response = ui.add_sized(
         [width, 34.],
         Button::new(label(text, 14., fg).strong())
             .fill(fill)
             .stroke(Stroke::NONE)
             .corner_radius(8),
-    )
+    );
+    theme::highlight(ui, &response);
+    response
 }
 fn tile(ui: &Ui) -> Frame {
     Frame::new()
@@ -106,6 +108,13 @@ fn tile(ui: &Ui) -> Frame {
         .corner_radius(14)
         .inner_margin(18)
         .stroke(Stroke::new(1.0_f32, colors(ui).edge))
+}
+fn display_tile(ui: &Ui) -> Frame {
+    if ui.ctx().screen_rect().height() < 520. {
+        tile(ui).inner_margin(Margin::symmetric(14, 12))
+    } else {
+        tile(ui)
+    }
 }
 fn texture(ctx: &Context, bytes: &[u8]) -> Option<TextureHandle> {
     let img = image::load_from_memory(bytes).ok()?;
@@ -221,10 +230,7 @@ impl Manager {
             // A passive refresh must never replace the editor's draft, revision
             // or validation message, even if the host switched configurations.
             if let Ok(update) = reply {
-                current.activity = update.activity;
-                current.running.clone_from(&update.running);
-                current.manual = update.manual;
-                current.private_bytes = update.private_bytes;
+                refresh_display_status(current, &update, &mut self.selected);
                 if current.revision == update.revision
                     && current.config.video == update.config.video
                 {
@@ -245,13 +251,7 @@ impl Manager {
                 {
                     self.draft = data.config.clone();
                 }
-                if self
-                    .selected
-                    .as_ref()
-                    .is_some_and(|id| !data.monitors.iter().any(|m| m.id == *id))
-                {
-                    self.selected = None;
-                }
+                retain_display(&data, &mut self.selected);
                 self.update_poster(ctx, &data);
                 self.status = if saved {
                     "Settings saved".into()
@@ -288,28 +288,7 @@ impl Manager {
                     .enumerate()
                 {
                     let active = self.page == i;
-                    let res = ui.add_sized(
-                        [ui.available_width(), if compact { 36. } else { 40. }],
-                        Button::new(
-                            label(
-                                *title,
-                                14.,
-                                if active {
-                                    colors(ui).text
-                                } else {
-                                    colors(ui).muted
-                                },
-                            )
-                            .strong(),
-                        )
-                        .fill(if active {
-                            colors(ui).tint
-                        } else {
-                            Color32::TRANSPARENT
-                        })
-                        .stroke(Stroke::NONE)
-                        .corner_radius(9),
-                    );
+                    let res = theme::navigation(ui, i, title, active, compact);
                     if res.clicked() {
                         self.page = i;
                     }
@@ -384,17 +363,15 @@ impl Manager {
         let title = self
             .current()
             .map_or(title.as_ref(), |c| c.entry.title.as_str());
-        ui.add(Label::new(label(title, 21., colors(ui).text).strong()).truncate());
+        ui.add(Label::new(label(title, 21., colors(ui).text).strong()).truncate())
+            .on_hover_text(title);
         tag(
             ui,
-            if !self.is_video() {
-                if self.current().is_some() {
-                    "Library shader   /   Direct3D 11"
-                } else {
-                    "Built-in shader   /   Direct3D 11"
-                }
-            } else {
-                "Local video   /   libmpv"
+            match (self.current().is_some(), self.is_video()) {
+                (true, true) => "Library video   /   libmpv",
+                (true, false) => "Library shader   /   Direct3D 11",
+                (false, true) => "Local video   /   libmpv",
+                (false, false) => "Built-in shader   /   Direct3D 11",
             },
         );
         ui.add_space(8.);
@@ -454,12 +431,7 @@ impl Manager {
             return;
         };
         let short = ui.ctx().screen_rect().height() < 520.;
-        let panel = if short {
-            tile(ui).inner_margin(Margin::symmetric(14, 12))
-        } else {
-            tile(ui)
-        };
-        panel.show(ui, |ui| {
+        display_tile(ui).show(ui, |ui| {
             if short {
                 ui.spacing_mut().item_spacing.y = 4.;
                 ui.spacing_mut().button_padding.y = 4.;
@@ -491,7 +463,7 @@ impl Manager {
                 });
             if let Some(id) = &self.selected {
                 let mut inherit = !self.draft.displays.contains_key(id);
-                if ui.checkbox(&mut inherit, "Use global settings").changed() {
+                if theme::toggle(ui, &mut inherit, "Use global settings").changed() {
                     if inherit {
                         self.draft.displays.remove(id);
                     } else {
@@ -512,12 +484,12 @@ impl Manager {
             let editable = self.selected.is_none() || override_display.is_some();
             let d = override_display.unwrap_or(&mut self.draft.defaults);
             ui.add_enabled_ui(editable, |ui| {
-                ui.checkbox(&mut d.enabled, "Enable live wallpaper");
+                theme::toggle(ui, &mut d.enabled, "Enable live wallpaper");
                 ui.add_space(4.);
                 tag(ui, "Frame limit");
                 ui.horizontal_wrapped(|ui| {
                     for fps in [24, 30, 60] {
-                        ui.selectable_value(&mut d.fps, fps, fps.to_string());
+                        theme::choice(ui, &mut d.fps, fps, &fps.to_string());
                     }
                     ui.add(DragValue::new(&mut d.fps).range(1..=240).suffix(" fps"));
                 });
@@ -552,7 +524,7 @@ impl Manager {
     fn displays(&mut self, ui: &mut Ui) {
         let Some(d) = &self.data else { return };
         for (i, m) in d.monitors.iter().enumerate() {
-            tile(ui).show(ui, |ui| {
+            display_tile(ui).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 section(ui, &format!("Display {}", i + 1));
                 tag(
@@ -562,7 +534,11 @@ impl Manager {
                         m.bounds.width,
                         m.bounds.height,
                         m.dpi * 100 / 96,
-                        if d.running.contains(&m.id) {
+                        if !d.config.display(&m.id).enabled {
+                            "Disabled"
+                        } else if d.manual {
+                            "Paused"
+                        } else if d.running.contains(&m.id) {
                             "Playing"
                         } else {
                             "Idle"
@@ -571,7 +547,7 @@ impl Manager {
                 );
                 let setting = self.draft.display(&m.id);
                 ui.label(format!(
-                    "{} fps    ·    {:.0}% render scale",
+                    "{} fps limit    ·    {:.0}% render scale",
                     setting.fps,
                     setting.scale * 100.
                 ));
@@ -588,8 +564,8 @@ impl Manager {
             section(ui, "Appearance");
             let mut light = self.prefs.light;
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut light, false, "Dark");
-                ui.selectable_value(&mut light, true, "Light");
+                theme::choice(ui, &mut light, false, "Dark");
+                theme::choice(ui, &mut light, true, "Light");
                 tag(ui, "Saved immediately");
             });
             if light != self.prefs.light {
@@ -601,11 +577,19 @@ impl Manager {
             self.folder_controls(ui);
             ui.separator();
             section(ui, "Startup");
-            ui.checkbox(&mut self.draft.autostart, "Start WallEngine when I sign in");
-            tag(ui, "Only the wallpaper host starts. Settings stays closed.");
+            theme::toggle(
+                ui,
+                &mut self.draft.autostart,
+                "Start WallEngine when I sign in",
+            );
+            tag(
+                ui,
+                "The wallpaper runs in the tray. The manager stays closed.",
+            );
             ui.separator();
             section(ui, "Video decoding");
-            ui.checkbox(
+            theme::toggle(
+                ui,
                 &mut self.draft.software,
                 "Allow software decoding if hardware is unavailable",
             );
@@ -621,6 +605,28 @@ impl Manager {
         });
     }
 }
+fn retain_display(data: &Snapshot, selected: &mut Option<String>) {
+    if selected
+        .as_ref()
+        .is_some_and(|id| !data.monitors.iter().any(|m| m.id == *id))
+    {
+        *selected = None;
+    }
+}
+
+fn refresh_display_status(
+    current: &mut Snapshot,
+    update: &Snapshot,
+    selected: &mut Option<String>,
+) {
+    current.monitors.clone_from(&update.monitors);
+    retain_display(current, selected);
+    current.activity = update.activity;
+    current.running.clone_from(&update.running);
+    current.manual = update.manual;
+    current.private_bytes = update.private_bytes;
+}
+
 fn playback_label(manual: bool, playing: bool, activity: Activity) -> &'static str {
     match activity {
         _ if playing && !manual => "Playing",
@@ -670,6 +676,7 @@ impl eframe::App for Manager {
                                 {
                                     self.draft = d.config.clone();
                                     self.status.clear();
+                                    self.error = false;
                                 }
                             },
                         );
@@ -684,19 +691,17 @@ impl eframe::App for Manager {
                         } else {
                             &self.status
                         };
-                        ui.add(
-                            Label::new(label(
-                                message,
+                        let text = if self.error && message == self.status {
+                            label(
+                                format!("Error · {message}"),
                                 13.,
-                                if self.error {
-                                    ui.visuals().error_fg_color
-                                } else {
-                                    colors(ui).muted
-                                },
-                            ))
-                            .truncate(),
-                        )
-                        .on_hover_text(message);
+                                ui.visuals().error_fg_color,
+                            )
+                            .strong()
+                        } else {
+                            label(message, 13., colors(ui).muted)
+                        };
+                        ui.add(Label::new(text).truncate()).on_hover_text(message);
                     });
                 });
             });
@@ -744,7 +749,8 @@ impl eframe::App for Manager {
                             return;
                         }
                         ui.add_enabled_ui(
-                            self.pending.is_none() && self.library.pending.is_none(),
+                            (self.pending.is_none() || self.background_read)
+                                && self.library.pending.is_none(),
                             |ui| {
                                 if self.page == 4 {
                                     self.recent(ui);
@@ -789,6 +795,45 @@ impl eframe::App for Manager {
 #[cfg(test)]
 mod status_tests {
     use super::*;
+    #[test]
+    fn passive_refresh_follows_displays_without_rebasing_edits() {
+        use wallengine_core::layout::{Monitor, Rect};
+        let mut current = Snapshot {
+            config: Config::default(),
+            monitors: vec![Monitor {
+                id: "panel".into(),
+                bounds: Rect {
+                    x: 0,
+                    y: 0,
+                    width: 2560,
+                    height: 1440,
+                },
+                dpi: 192,
+            }],
+            running: vec!["panel".into()],
+            manual: false,
+            activity: Activity::Idle,
+            preview: None,
+            private_bytes: 0,
+            revision: 1,
+        };
+        let mut selected = Some("panel".to_owned());
+        let mut next = current.clone();
+        next.monitors[0].dpi = 144;
+        next.config.defaults.fps = 60;
+        next.revision = 2;
+        next.running.clear();
+        next.manual = true;
+        refresh_display_status(&mut current, &next, &mut selected);
+        assert_eq!(current.monitors[0].dpi, 144);
+        assert_eq!(selected.as_deref(), Some("panel"));
+        assert!(current.manual && current.running.is_empty());
+        assert_eq!(current.revision, 1);
+        assert_eq!(current.config, Config::default());
+        next.monitors[0].id = "external".into();
+        refresh_display_status(&mut current, &next, &mut selected);
+        assert!(selected.is_none());
+    }
     #[test]
     fn coverage_and_release_are_distinct_from_idle() {
         assert_eq!(

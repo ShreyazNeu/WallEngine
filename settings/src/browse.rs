@@ -163,8 +163,8 @@ impl Manager {
             let mut pick = None;
             ScrollArea::vertical()
                 .id_salt("files")
+                .auto_shrink([false, true])
                 .max_height(160.)
-                .scroll_bar_visibility(scroll_area::ScrollBarVisibility::AlwaysVisible)
                 .show_rows(ui, 34., self.folder.items.len(), |ui, range| {
                     for i in range {
                         let path = &self.folder.items[i];
@@ -287,7 +287,8 @@ impl Manager {
                         }
                         ui.vertical(|ui| {
                             ui.set_min_width(ui.available_width());
-                            ui.add(Label::new(label(name, 16., colors(ui).text)).truncate());
+                            ui.add(Label::new(label(&name, 16., colors(ui).text)).truncate())
+                                .on_hover_text(name);
                             ui.add(Label::new(label(&detail, 12., colors(ui).muted)).truncate())
                                 .on_hover_text(detail);
                         });
