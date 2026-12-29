@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.2.0) — Monochrome · 2026-12-29
+
+- Navigate the manager with labeled icons, high-contrast selection and subtle switch animations in both themes.
+- Read long wallpaper titles on hover and distinguish paused and disabled displays.
+- Keep editing during background status refreshes. Removing a display clears its selection while preserving pending edits.
+- Improve compact layouts, scrollbars and error messages. Wallpaper playback is unchanged.
+
 ## [1.1.2](https://github.com/ShreyazNeu/WallEngine/releases/tag/v1.1.2) — Suttle Polish · 2026-12-28
 
 - Keep controls and dividers aligned in compact windows, including Output and Recent.
